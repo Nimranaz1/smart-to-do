@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Desktop Task Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { margin:0; font-family:sans-serif; display:flex; height:120vh; background-color:#fce3ec ; color: #880e4c; }
+    .sidebar {
+      width: 220px; background: #f48fb1; color: #fff;
+      display:flex; flex-direction:column; padding:20px; box-sizing:border-box; box-shadow: 2px 0 6px rgba(0, 0, 0, 0.05);
+    }
+    .sidebar h2 { margin:0 0 20px; }
+    .sidebar a { color: white; text-decoration:none; margin:15px 0; font-size:20px; transition: color 0.2s ease; }
+    .sidebar a:hover { color:#ff4081; }
+    .main { flex:1; padding:24px; overflow-y:auto; background: #fff0f5; }
+    .top-cards { display:flex; gap:12px; margin-bottom:18px; }
+    .card { background:#f8bbd0; padding:16px; flex:1; border-radius:8px; box-shadow: 0 2px 6px rgba(255, 192, 203, 0.3);text-align: center; }
+    .card .count { font-size:24px; font-weight:700;  color: #ad1457; }
+    .card .label { font-size:12px; color: #6a1b9a;; margin-top:4px; }
+    .tasks { background:#fff; padding:16px; border: 1px solid #f8bbd0; border-radius:8px; margin-bottom:18px; }
+    .tasks h3 { margin-top:0; color: #d81b60; }
+    #task-form input, #task-form select {  padding: 8px;  margin-right: 8px;  border: 1px solid #f48fb1; border-radius: 6px;  outline: none;  background-color: #fff0f5;  color: #880e4f;}
+    #task-form input::placeholder {color: #ce699a;}
+
+#task-form button {padding: 8px 12px; margin-top:10px; background-color: #ec407a;color: white;  border: none; border-radius: 20px;cursor: pointer; transition: background 0.3s ease;
+}
+#task-form button:hover{background-color: #d81b60;}
+    
+    .task-item { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #f8bbd0; }
+    .task-item:last-child { border-bottom:none; }
+    .charts { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .chart-box { background:#fff; padding:16px; border-radius:8px; height:500px; width: 500px; box-shadow: 0 4px 8px rgba(255, 182, 193, 0.2);}
+
+  
+  </style>
+</head>
+<body>
+
+  <div class="sidebar">
+    <h2>Task Tracker</h2>
+    <!-- <a href="#">Dashboard</a> -->
+    <a href="index.html">Tasks</a>
+    <a href="#">Calendar</a>
+    <a href="#">Reports</a>
+    <a href="#">Settings</a>
+  </div>
+  <div class="tasks">
+  <h3>Upcoming Tasks (Next 7 Days)</h3>
+  <form id="task-form" style="margin-bottom:16px;">
+    <input type="text" id="task-name" placeholder="Task Name" required style="padding:6px; width:30%; " />
+    <input type="datetime-local" id="task-date" required style="padding:6px;" />
+    
+    <!-- ✅ Category Dropdown -->
+    <select id="task-category" required style="padding:6px;">
+      <option value="" disabled selected>Select Category</option>
+      <option value="Personal">Personal</option>
+      <option value="Work">Work</option>
+      <option value="Wishlist">Wishlist</option>
+    </select>
+
+    <button type="submit">Add Task</button>
+  </form>
+  <div id="task-list"></div>
+</div>
+
+
+  <div class="main">
+    <div class="top-cards">
+      <div class="card" style="background-color: rgb(251, 211, 218);"><div class="count" id="completed"></div><div class="label">Completed Tasks</div></div>
+      <div class="card" style="background-color: rgb(251, 211, 218);"><div class="count" id="pending"></div><div class="label">Pending Tasks</div></div>
+    </div>
+
+    <!-- <div class="tasks">
+      <h3>Upcoming Tasks (Next 7 Days)</h3>
+      <div class="task-item"><span></span><span>12-26 09:30</span></div>
+      <div class="task-item"><span>Grandma's birthday</span><span>12-25 17:30</span></div>
+    </div> -->
+
+    <div class="charts">
+      <div class="chart-box"><canvas id="doughnut"></canvas></div>
+    </div>
+  </div>
+
+<script>
+  const doughnutChart = new Chart(document.getElementById('doughnut'), {
+    type:'doughnut',
+    data: {
+      labels:['Personal','Work','Wishlist'],
+      datasets:[{
+        data:[0,0,0],
+        backgroundColor: ['#f7b0bb', '#f48fb1', '#fce4ec'],
+        cutout:'70%'
+      }]
+    },
+    options: {
+    plugins: {
+      tooltip: { enabled: true },   // ✅ Tooltip enabled
+      legend: { display: false }     // ✅ Show legend
+    }
+  }
+  });
+
+  
+   
+</script>
+
+<script>
+  let tasks = [];
+
+  function updateCounts() {
+    const completed = tasks.filter(t => t.completed).length;
+    const pending = tasks.length - completed;
+    document.getElementById('completed').textContent = completed;
+    document.getElementById('pending').textContent = pending;
+  }
+
+  function updateDoughnutChart() {
+    const categoryCounts = { Personal: 0, Work: 0, Wishlist: 0 };
+
+    tasks.forEach(task => {
+      if (categoryCounts.hasOwnProperty(task.category)) {
+        categoryCounts[task.category]++;
+      }
+    });
+
+    doughnutChart.data.datasets[0].data = [
+      categoryCounts.Personal,
+      categoryCounts.Work,
+      categoryCounts.Wishlist
+    ];
+
+    doughnutChart.update();
+
+  }
+
+
+  function renderTasks() {
+    const list = document.getElementById('task-list');
+    list.innerHTML = '';
+
+    tasks
+      .sort((a, b) => new Date(a.date) - new Date(b.date))
+      .forEach((task, index) => {
+        const item = document.createElement('div');
+        item.className = 'task-item';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.innerHTML = task.completed ? `<s>${task.name}</s>` : task.name;
+
+        const rightSide = document.createElement('span');
+
+        const time = new Date(task.date).toLocaleString('en-US', {
+          month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = task.completed;
+        checkbox.onchange = () => {
+          tasks[index].completed = checkbox.checked;
+          saveTasks();
+          renderTasks();
+        };
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = '❌';
+        deleteBtn.style.marginLeft = '8px';
+        deleteBtn.onclick = () => {
+          tasks.splice(index, 1);
+          saveTasks();
+          renderTasks();
+        };
+
+        rightSide.append(checkbox, ` ${time}`, deleteBtn);
+        item.append(nameSpan, rightSide);
+        list.appendChild(item);
+      });
+
+    updateCounts();
+    updateDoughnutChart();
+  }
+
+  function saveTasks() {
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+  }
+
+  function loadTasks() {
+    const saved = localStorage.getItem('tasks');
+    if (saved) tasks = JSON.parse(saved);
+    renderTasks();
+  }
+
+document.getElementById('task-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = document.getElementById('task-name').value.trim();
+  const date = document.getElementById('task-date').value;
+  const category = document.getElementById('task-category').value; // ✅ Get the category
+
+  if (!name || !date || !category) return;
+
+  tasks.push({ name, date, completed: false, category }); // ✅ Add category to task object
+  saveTasks();
+  renderTasks();
+
+  e.target.reset();
+});
+
+
+  loadTasks();
+</script>
+
+</body>
+</html>
